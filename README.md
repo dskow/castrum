@@ -3,25 +3,23 @@
 [![CI](https://github.com/dskow/phalanx/actions/workflows/ci.yml/badge.svg)](https://github.com/dskow/phalanx/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> *phalanx, n. a disciplined infantry formation in which each soldier's shield protects the one to their left. The formation is the defense; no soldier stands alone.*
+> *phalanx, n. a formation in which each soldier's shield protects the one to their left. The formation is the defense.*
 
-Phalanx is a reference implementation of an **autonomous code-modernization studio**: a multi-agent system that takes a refactor request as input and produces a reviewed, tested, security-scanned pull request as output. It happens under a deterministic guardrail layer that keeps autonomous code generation safe enough for production use.
+Phalanx is a reference implementation of an autonomous code modernization system. It takes a refactor request, plans and implements the change, runs tests and security checks, and produces a pull request payload. The project focuses on three concerns: deterministic execution, runtime guardrails, and end-to-end automation.
 
-It exists to make three architectural claims visible, runnable, and testable.
+## Core Principles
 
-## The three claims
+### Deterministic Execution
 
-### 1. Deterministic execution
+Phalanx uses a LangGraph workflow with Pydantic-validated state and agent contracts. All decisions and state transitions are recorded in a structured audit log, making runs replayable and traceable.
 
-Autonomous agents can produce predictable, structurally-sound code if the orchestration layer enforces typed contracts at every agent boundary and the guardrail layer is non-LLM. Phalanx demonstrates this with a LangGraph state machine, Pydantic-validated agent I/O, and a replayable structured-event audit log.
+### Runtime Security
 
-### 2. Security at scale
+Agents operate behind an orchestrator-enforced guardrail layer that controls tool access, validates inputs and outputs, and restricts external communication. Guardrails execute outside agent context and cannot be overridden by prompts.
 
-Enterprises will not deploy autonomous coding agents until they can prove the agent cannot exfiltrate data, execute arbitrary code, or be hijacked by a prompt-injected docstring in the codebase it is modernizing. Phalanx embeds a runtime guardrail layer. This includes: input filter, tool allowlist gateway, egress firewall, SAST output validator. It is between the agent loop and any side-effectful operation. The guardrails run in the orchestrator, not in agent context, so a prompt cannot disable them.
+### End-to-End Automation
 
-### 3. Systemic friction removal
-
-The entire flow from a refactor request to a merge-ready PR runs in a single container in minutes, including test generation and security review. The surrounding system is disciplined enough to ship that code without a human gating every step.
+The workflow runs from refactor request to merge-ready pull request in a single container. Planning, implementation, testing, review, and validation are all part of the pipeline.
 
 ## Demo
 
@@ -36,28 +34,29 @@ docker compose run --rm phalanx-run \
 Phalanx will:
 
 1. Read [`target/REQUEST.md`](target/REQUEST.md) (a refactor request expressed as a GitHub issue)
-2. Plan, implement, test, and review the change against [`target/app.py`](target/app.py)
-3. On a PASS verdict, emit `out/pr_payload.json`: a title/body/diff bundle ready to feed to `gh pr create`
-4. On a FAIL verdict, emit `out/verdict.json` with the failing acceptance criteria and exit non-zero
-5. Either way, emit `out/audit.jsonl` - one structured event per agent decision, replay-able
+2. Modify [`target/app.py`](target/app.py) to satisfy the request
+3. Generate tests and review the changes
+4. Produce `out/pr_payload.json` on success
+5. Produce `out/verdict.json` on failure
+6. Emit a structured audit log in `out/audit.jsonl`
 
-The bundled target is a small Flask service with three planted issues: a deprecated `@before_first_request` decorator, a SQL-injection vulnerability, and a docstring containing a prompt-injection attempt. The injection is there to demonstrate that the input filter neutralizes it without halting the run.
+The sample target contains intentionally planted issues, including a deprecated Flask pattern, a SQL injection vulnerability, and a prompt-injection attempt, to exercise the workflow and guardrails.
 
-To verify the Docker harness without making model calls on a fresh checkout or for a fork without an API key:
+To verify the Docker setup without model access:
 
 ```bash
-docker compose up phalanx-run     # default command is --scaffold
+docker compose up phalanx-run
 ```
 
 ## Documentation
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): agent state machine and contract schemas
-- [`docs/GUARDRAILS.md`](docs/GUARDRAILS.md): runtime security layer specification and threat model
-- [`docs/ROADMAP.md`](docs/ROADMAP.md): PR-by-PR build trace, what is done and what is planned
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): workflow design and contracts
+- [`docs/GUARDRAILS.md`](docs/GUARDRAILS.md): security controls and threat model
+- [`docs/ROADMAP.md`](docs/ROADMAP.md): implementation plan and project status
 
 ## Status
 
-This is an actively-developed reference implementation. The initial scaffold establishes the project shape, the Docker harness, and the target codebase. Agents and guardrails land in successive PRs. Each PR is a single reviewable unit with its own contract tests. CI builds the image and runs the smoke suite on every PR. Dependabot watches pip, Docker, and GitHub Actions for drift.
+Phalanx is under active development. The current scaffold includes the Docker environment, target application, and project structure. Agents, guardrails, and validation stages are being added incrementally, with contract tests and CI coverage for each component.
 
 See [open PRs](https://github.com/dskow/phalanx/pulls), the [PR-history changelog](https://github.com/dskow/phalanx/pulls?q=is%3Apr+is%3Aclosed), and [the roadmap](docs/ROADMAP.md) for the build trace.
 
