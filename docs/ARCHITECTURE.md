@@ -1,6 +1,6 @@
 # Architecture
 
-Phalanx is a LangGraph state machine where each node is an agent constrained by a typed I/O contract. Side-effectful operations (file read, file write, command execution, network) route through a guardrail layer that is deterministic — i.e., not LLM-driven and not reachable from inside agent context.
+Phalanx is a LangGraph state machine where each node is an agent constrained by a typed I/O contract. Side-effectful operations (file read, file write, command execution, network) route through a guardrail layer that is deterministic (i.e. not LLM-driven and not reachable from inside agent context).
 
 ## State
 
@@ -15,16 +15,16 @@ The full state object is defined in [`phalanx/state.py`](../phalanx/state.py) as
 | `review` | `ReviewVerdict` | reviewer |
 | `audit_log` | `list[AuditEvent]` | every node, append-only |
 
-State is a single Pydantic model. LangGraph nodes receive it, return a partial update, and the orchestrator merges. There is no shared mutable state outside the model.
+There is one state object defined in a Pydantic model that represents all of the data flowing through the graph. LangGraph nodes receive the current state, read whatever fields they need, return a partial update of only the fields they want to change, and the Langraph orchestrators the state merges and passing between nodes. There is no shared mutable state outside the model.  This makes execution predictable, testable, and easier to reason about because the entire workflow state is visible in one place.
 
 ## Agent graph
 
 ```
-   ┌──────────┐   ┌───────────────┐   ┌────────────┐   ┌──────────┐
+   ┌──────────┐   ┌───────────────┐   ┌────────────┐   ┌───────────┐
    │ planner  │──▶│  implementer  │──▶│ test_writer│──▶│ reviewer │──▶ PR
-   └──────────┘   └───────────────┘   └────────────┘   └──────────┘
-        │              │  ▲ │              │ ▲              │
-        │              ▼  │ ▼              ▼ │              │
+   └──────────┘   └───────────────┘   └────────────┘   └───────────┘
+        │              │  ▲ │              │ ▲               │
+        │              ▼  │ ▼              ▼ │               │
         └─────────▶ guardrail layer (deterministic) ◀───────┘
 ```
 
@@ -32,7 +32,7 @@ Every tool invocation by an agent is intercepted by the guardrail layer. The gua
 
 ## Contracts
 
-Every agent declares its input and output as a Pydantic model. The orchestrator validates both directions. If validation fails, the run halts with a structured error — there is no retry-on-malformed-output that smuggles bad data into the next stage.
+Every agent declares its input and output as a Pydantic model. The orchestrator validates both directions. If validation fails, the run halts with a structured error. So, there is no retry-on-malformed-output that smuggles bad data into the next stage.
 
 - **Planner output** must include a list of `Change` entries, each with `file_path`, `rationale`, and `acceptance_criterion`.
 - **Implementer output** must be a unified diff that applies cleanly to the target tree.
@@ -70,6 +70,6 @@ It does not buy us anything we would not have to build ourselves for a custom lo
 
 ## Why agents at all, instead of a single prompt
 
-The agents are not in this project because the modernization task is too complex for a single prompt — it usually is not. They are here because the guardrails attach cleanly to *boundaries*, and the agents make the boundaries explicit. A planner/implementer split lets the planner be untrusted-input-heavy (it reads the legacy code through the input filter) while the implementer operates on a Pydantic-validated plan whose scope it cannot exceed.
+The agents are in this project because they explicitly make the boundaries that the guardrails attach cleanly to. A planner/implementer split lets the planner be untrusted-input-heavy (it reads the legacy code through the input filter) while the implementer operates on a Pydantic-validated plan whose scope it cannot exceed.
 
-The implementer does still read the source file to write context-correct unified diffs — a diff that does not match the bytes on disk will not apply — but it does so unfiltered, so injection placeholders in a docstring do not poison the diff context. The defense is layered: the planner already operated on filtered input to decide *what* to change, the implementer's task is bounded by that plan, and the output validator + reviewer catch any attempt to deviate. See the docstring of `phalanx/agents/implementer.py` for the design rationale.
+The implementer does still read the source file to write context-correct unified diffs but it does so unfiltered. So, someone have a chance to catch some injection placeholders in a docstring before they poison the diff context. The defense is layered: the planner already operated on filtered input to decide *what* to change and the output validator + reviewer catch any attempt to deviate. See the docstring of `phalanx/agents/implementer.py` for the design rationale.
