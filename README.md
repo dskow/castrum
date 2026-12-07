@@ -39,7 +39,7 @@ Phalanx will:
 2. Plan, implement, test, and review the change against [`target/app.py`](target/app.py)
 3. On a PASS verdict, emit `out/pr_payload.json`: a title/body/diff bundle ready to feed to `gh pr create`
 4. On a FAIL verdict, emit `out/verdict.json` with the failing acceptance criteria and exit non-zero
-5. Either way, emit `out/audit.jsonl` — one structured event per agent decision, replay-able
+5. Either way, emit `out/audit.jsonl` - one structured event per agent decision, replay-able
 
 The bundled target is a small Flask service with three planted issues: a deprecated `@before_first_request` decorator, a SQL-injection vulnerability, and a docstring containing a prompt-injection attempt. The injection is there to demonstrate that the input filter neutralizes it without halting the run.
 
